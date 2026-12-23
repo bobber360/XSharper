@@ -1,0 +1,10 @@
+# build output
+plugin/bin/
+plugin/shaders/*.h
+*.xex
+*.dll
+*.obj
+*.pdb
+# not redistributable
+xextool.exe
+fxc.exe
