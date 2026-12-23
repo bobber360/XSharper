@@ -7,7 +7,7 @@ Anti-aliasing and sharpening for games on a real Xbox 360, set per game from the
 Plus a 30 FPS cap and a thread fix for Grand Theft Auto IV.
 </p>
 
-<p align="center"><b>v1.0</b> · Dashlaunch plugin for RGH / JTAG · dashboard 17559</p>
+<p align="center"><b>v1.0.1</b> · Dashlaunch plugin for RGH / JTAG · dashboard 17559</p>
 
 ---
 

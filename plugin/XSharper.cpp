@@ -997,7 +997,7 @@ static int EmitPass(DWORD* ib, int n, DWORD* restore, int* restoreLen, DWORD res
     tf.Dimension   = GPUDIMENSION_2D;
 
     // 3) Render state
-    GPU_SURFACEINFO surf;   surf.dword = 0;  surf.SurfacePitch = w8;
+    GPU_SURFACEINFO surf;   surf.dword = 0;  surf.SurfacePitch = (w8 + 79) / 80 * 80;   // whole 80x16 EDRAM tiles, or the right edge wraps
     GPU_COLORINFO   color;  color.dword = 0; color.ColorFormat = GPUEDRAMCOLORFORMAT_8_8_8_8;
     GPU_POINT       br;     br.dword = 0;    br.X = w8; br.Y = h8;
     GPU_BLENDCONTROL blend; blend.dword = 0;
