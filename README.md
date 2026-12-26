@@ -7,7 +7,7 @@ Anti-aliasing and sharpening for games on a real Xbox 360, set per game from the
 Plus a 30 FPS cap and a thread fix for Grand Theft Auto IV.
 </p>
 
-<p align="center"><b>v1.0.1</b> · Dashlaunch plugin for RGH / JTAG · dashboard 17559</p>
+<p align="center"><b>v1.0.2</b> · Dashlaunch plugin for RGH / JTAG · dashboard 17559</p>
 
 ---
 
@@ -149,42 +149,57 @@ busy almost all the time, and the helpers have to wait behind it.
 
 **CORES: ON** moves those two helper threads to **thread 5**, which has more room.
 
-- In a traffic jam that gave about **+1 FPS** on average, better in 7 of 7 test rounds. On a longer drive the slowest
-  parts gained the most.
-- Nothing in the game's code is changed. The plugin finds the threads by their pattern; if they don't look exactly as
-  expected, it leaves them alone and shows **N/A**.
+- At 720p that gave about **+1 to +1.5 FPS**, both in a traffic jam (better in 7 of 7 test rounds) and on a long drive.
+  Thread 0 drops from about 95% to 75-80% busy, so a lower resolution can really pay off (see the results below).
+- Nothing in the game's code is changed. If the plugin can't find exactly the two threads it expects, it leaves
+  everything alone and shows **N/A**.
+- **...** means that the threads are not moved yet. Close the Guide, wait a few seconds and look again: it shows **ON**
+  once they are really moved.
 - **OFF** puts them back at once.
 - The threads appear while the game is loading, so after a start it takes a few seconds until a saved ON is applied.
 
 ### Even better together with XPatch360
 
-[XPatch360](https://github.com/bobber360/XPatch360) applies game patches in memory. With its GTA IV (TU8) console
-patches you can get **more, and more stable FPS** out of the game, and that gives FPS CAP the headroom it needs:
+[XPatch360](https://github.com/bobber360/XPatch360) applies game patches in memory. **Resolution 1120x630** takes load
+off the GPU and **CORES** takes load off the main CPU thread. GTA IV needs both: with only one of them, the other side
+holds the game back.
 
-| Where | Setting |
-|---|---|
-| XPatch360 | Resolution 1120x630 *(needs early patching)* |
-| XPatch360 | Traffic & Pedestrian Density 70% |
-| XPatch360 | Cheap Audio Effects |
-| XPatch360 | Disable Depth of Field |
-| XSharper | CORES: ON |
-| XSharper | FPS CAP: 30 |
+**Recommended settings:**
 
-The same drive, 6 x 20 seconds, with the cap off, 1120x630, depth of field off and cheap audio in every run:
+| | XPatch360 | XSharper |
+|---|---|---|
+| **Smoothest** | Resolution 1120x630 *(needs early patching)*<br>Traffic & Pedestrian Density 70%<br>Cheap Audio Effects<br>Disable Motion Blur | CORES: ON |
+| **Nicer picture** | the same | CORES: ON, AA: XEdge |
+| **Even 30 FPS** | the same | CORES: ON, AA: XEdge, FPS CAP: 30 |
 
-| | Average | Slowest 20 seconds | Frames over 36 ms |
-|---|---|---|---|
-| no further changes | 34.5 FPS | 30.8 FPS | 6.0% |
-| + Density 70% | 35.9 FPS | 30.7 FPS | 2.2% |
-| + Density 70% + CORES | **36.7 FPS** | **33.3 FPS** | 2.5% |
+**Results:** the same long drive around Roman's apartment every time, about 4 to 6 minutes, FPS averaged every
+20 seconds. The first row of the 720p table is the game as it comes from the factory.
 
-With the last setup every part of the drive stayed above 30, so a 30 FPS cap has room to hold.
+**1280x720**
 
-> Don't use XPatch360's *Locked 30 FPS Frame Pacer* and XSharper's *FPS CAP* at the same time. Both do the same job;
-> pick one.
+| Patches | CORES | Effects | Average | 1% low | Slowest 20 seconds | GPU load |
+|---|---|---|---|---|---|---|
+| none | OFF | - | 30.1 FPS | 20.5 | 26.6 FPS | 95% |
+| none | ON | - | 31.6 FPS | 21.8 | 27.9 FPS | 96% |
+| density, audio, motion blur | ON | - | 31.7 FPS | 21.3 | 27.7 FPS | 96% |
 
-**Tip:** if you load `xbdm.xex` as a plugin (a developer tool), take it out for playing. On our console it kept one of
-the six hardware threads about 90% busy in every game.
+**1120x630**
+
+| Other patches | CORES | Effects | Average | 1% low | Slowest 20 seconds | GPU load |
+|---|---|---|---|---|---|---|
+| density, audio, motion blur, car detail | ON | - | **39.0 FPS** | **26.8** | **32.8 FPS** | 94% |
+| density, audio, motion blur, car detail | ON | XEdge | 34.9 FPS | 24.5 | 29.1 FPS | 95% |
+| density, audio, motion blur, car detail | ON | XEdge + XSharp 25% + Refine | 30.9 FPS | 21.0 | 28.2 FPS | 96% |
+| none | ON | XEdge + FPS CAP 30 | 29.7 FPS *(30 is the limit)* | 21.7 | 28.8 FPS | **85%** |
+
+- *1% low* is the average of the 1% lows of the 20-second parts. 20 means that some pictures stayed up for 50 ms.
+- One drive per setting, and the traffic is different every time: don't read much into differences below 1 FPS.
+- At 720p the GPU is the limit, so the patches alone change almost nothing there.
+- XEdge together with XSharp and Refine is too much for this game if you want to stay above 30.
+
+**Tip:** if you load the **original** `xbdm.xex` as a plugin (a developer tool), take it out for playing. On our console
+it kept one of the six hardware threads about 90% busy in every game. Only the original does this: our own
+[OpenXBDM](https://github.com/bobber360/OpenXBDM) used only about 10%, even with its PC monitor connected.
 
 ## Things to know
 

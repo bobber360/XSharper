@@ -1298,13 +1298,14 @@ static VOID CapInit()
 // Measured in a traffic jam, 20 s turns: 5 is +1.1 fps over 7 rounds (never
 // worse), 1 / 2 / 4 are 4 fps slower (another worker of the same set, or the
 // audio thread, is there: they run one after the other and the game waits).
-// The workers come in sets of three with consecutive ids and one priority, on
-// hardware threads 0, 1, 2: that pattern finds them. Exactly two sets must be
+// They are the only two of the game's threads on hardware thread 0 with
+// priority 14 (their ids change from start to start). Exactly two must be
 // there, or nothing is touched. Monitor thread only; no game code is changed.
 // ---------------------------------------------------------------------------
 #define CORES_FIRST_ID  0xF9000004           // title threads; 0xF9000000 is the main one
 #define CORES_IDS       64
 #define CORES_SETS      2
+#define CORES_PRIORITY  14
 #define CORES_TO        5
 #define CORES_RETRY_MS  5000                 // the threads appear while the game loads
 #define CORES_TRIES     60
@@ -1317,7 +1318,7 @@ static VOID CapInit()
 static DWORD g_CoresIds[CORES_SETS];         // the two threads, 0 = not looked for yet
 static DWORD g_CoresAt = 0;                  // hardware thread they are on now
 
-static BOOL CoresSet(DWORD to)
+static BOOL CoresSet(DWORD to, BOOL logThreads)   // logThreads: list them if not found
 {
     KESETAFFINITY_FN  setAffinity = (KESETAFFINITY_FN)ResolveFunction("xboxkrnl.exe", ORD_KESETAFFINITYTHREAD);
     OBLOOKUPTHREAD_FN lookup      = (OBLOOKUPTHREAD_FN)ResolveFunction("xboxkrnl.exe", ORD_OBLOOKUPANYTHREAD);
@@ -1327,31 +1328,34 @@ static BOOL CoresSet(DWORD to)
 
     if (!g_CoresIds[0])
     {
-        BYTE cpu[CORES_IDS], prio[CORES_IDS];
+        DWORD ids[CORES_IDS];
+        BYTE  cpu[CORES_IDS], prio[CORES_IDS];
+        int   count = 0, found = 0;
         for (int i = 0; i < CORES_IDS; i++)
         {
             BYTE* t = NULL;
-            cpu[i] = prio[i] = 0xFF;
             if (!CAS_SUCCESS(lookup(CORES_FIRST_ID + i * 4, &t)) || !t)
                 continue;
             if (t[KT_PROCESSTYPE] == 1 && !t[KT_TERMINATED])
             {
-                cpu[i]  = t[KT_CPU];
-                prio[i] = t[KT_BASEPRIORITY];
+                ids[count]  = CORES_FIRST_ID + i * 4;
+                cpu[count]  = t[KT_CPU];
+                prio[count] = t[KT_BASEPRIORITY];
+                count++;
             }
             release(t);
         }
-        int found = 0;
-        for (int i = 0; i + 2 < CORES_IDS; i++)
-            if (cpu[i] == 0 && cpu[i + 1] == 1 && cpu[i + 2] == 2 &&
-                prio[i] == prio[i + 1] && prio[i] == prio[i + 2])
+        for (int i = 0; i < count; i++)
+            if (cpu[i] == 0 && prio[i] == CORES_PRIORITY)
             {
                 if (found < CORES_SETS)
-                    g_CoresIds[found] = CORES_FIRST_ID + i * 4;
+                    g_CoresIds[found] = ids[i];
                 found++;
             }
         if (found != CORES_SETS)
         {
+            for (int i = 0; logThreads && i < count; i++)
+                Log("cores: thread %08X  cpu %u  priority %u", ids[i], cpu[i], prio[i]);
             g_CoresIds[0] = 0;
             return FALSE;
         }
@@ -1718,9 +1722,9 @@ static VOID HudRowTexts()
     wcscpy_s(g_HudValue[2], 8, g_Refined ? L"ON" : L"OFF");
     static const PCWSTR typeText[TYPE_COUNT] = { L"RCAS", L"XSharp" };
     wcscpy_s(g_HudValue[3], 8, typeText[g_Type % TYPE_COUNT]);
-    // N/A: not available (reason in the log)
+    // N/A: not available (reason in the log); ...: not moved yet (happens after the Guide is closed)
     wcscpy_s(g_HudValue[4], 8, !g_FpsCap ? L"OFF" : g_CapReady ? L"30" : L"N/A");
-    wcscpy_s(g_HudValue[5], 8, !g_Cores ? L"OFF" : g_CoresFailed ? L"N/A" : L"ON");
+    wcscpy_s(g_HudValue[5], 8, !g_Cores ? L"OFF" : g_CoresFailed ? L"N/A" : g_CoresAt == CORES_TO ? L"ON" : L"...");
     // Re-setting the label (via "" so it really changes) makes the visual
     // ask for the value again. Without the column: "FXAA: ON" in the label.
     static const LPCWSTR labels[HUD_ROWS] = { L"AA", L"Sharpen", L"Refine", L"Type", L"FPS CAP", L"CORES" };
@@ -2169,6 +2173,7 @@ static DWORD WINAPI MonitorThread(LPVOID)
         if (g_HudSaveAsked)
         {
             g_HudSaveAsked = FALSE;
+            coresTries     = 0;                   // CORES switched again: search again
             CAS_TITLE t = { title, g_Level, g_Refined, g_Fxaa, g_Type, g_FpsCap, g_Cores };
             if (g_IsGame)
                 SetSaved(&t);
@@ -2183,14 +2188,14 @@ static DWORD WINAPI MonitorThread(LPVOID)
             now - coresTry >= CORES_RETRY_MS)
         {
             coresTry = now;
-            if (CoresSet(coresTo))
+            if (CoresSet(coresTo, coresTries + 1 >= CORES_TRIES))
                 coresTries = 0;
             else if (g_CoresIds[0] || ++coresTries >= CORES_TRIES)
             {
                 Log("cores: the game's worker threads not found or not movable, option off");
                 g_CoresFailed = TRUE;
                 if (g_CoresIds[0])
-                    CoresSet(0);
+                    CoresSet(0, FALSE);
             }
         }
     }
